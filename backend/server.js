@@ -27,23 +27,64 @@ const server = http.createServer(app);
 
 const PORT = Number(process.env.PORT) || 5000;
 
-const CLIENT_ORIGIN =
-    process.env.CLIENT_ORIGIN || "http://localhost:5173";
+// Allowed frontend origins
+const allowedOrigins = [
+    "http://localhost:5173",
+    "https://isaii-hackathon.vercel.app",
+    "https://isaii-hackathon-git-main-tharunica.vercel.app"
+];
 
+// Also support comma-separated origins from Render environment variables.
+const configuredOrigins = (
+    process.env.CLIENT_ORIGINS ||
+    process.env.CLIENT_ORIGIN ||
+    ""
+)
+    .split(",")
+    .map((origin) => origin.trim().replace(/\/$/, ""))
+    .filter(Boolean);
+
+const CLIENT_ORIGINS = [
+    ...new Set([...allowedOrigins, ...configuredOrigins])
+];
+
+const corsOptions = {
+    origin: (origin, callback) => {
+        // Allow requests without an Origin header (for example, health checks).
+        if (!origin || CLIENT_ORIGINS.includes(origin)) {
+            return callback(null, true);
+        }
+
+        console.log("Blocked CORS origin:", origin);
+        return callback(new Error("Not allowed by CORS"));
+    },
+
+    credentials: true,
+
+    methods: [
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "OPTIONS"
+    ],
+
+    allowedHeaders: [
+        "Content-Type",
+        "Authorization"
+    ]
+};
+
+// Socket.IO configuration
 const io = new SocketServer(server, {
-    cors: {
-        origin: CLIENT_ORIGIN,
-        methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
-        credentials: true
-    }
+    cors: corsOptions
 });
 
 app.use(helmet());
 
-app.use(cors({
-    origin: CLIENT_ORIGIN,
-    credentials: true
-}));
+// Apply CORS only once
+app.use(cors(corsOptions));
 
 app.use(express.json({ limit: "2mb" }));
 
@@ -98,11 +139,11 @@ app.use((error, req, res, next) => {
 const startServer = async () => {
     try {
         if (!process.env.MONGODB_URI) {
-            throw new Error("MONGODB_URI is missing in .env");
+            throw new Error("MONGODB_URI is missing");
         }
 
         if (!process.env.JWT_SECRET) {
-            throw new Error("JWT_SECRET is missing in .env");
+            throw new Error("JWT_SECRET is missing");
         }
 
         await connectDatabase();
@@ -115,7 +156,12 @@ const startServer = async () => {
             console.log("----------------------------------");
             console.log(`Server: http://localhost:${PORT}`);
             console.log(`Health: http://localhost:${PORT}/api/health`);
-            console.log(`Frontend: ${CLIENT_ORIGIN}`);
+            console.log("Allowed Frontend Origins:");
+
+            CLIENT_ORIGINS.forEach((origin) => {
+                console.log(`- ${origin}`);
+            });
+
             console.log("Socket.IO: Enabled");
             console.log("MongoDB: Connected");
             console.log("----------------------------------");
