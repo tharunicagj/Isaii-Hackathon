@@ -1,5 +1,5 @@
 import { parse } from "csv-parse/sync";
-import * as XLSX from "@e965/xlsx";
+import * as XLSX from "xlsx";
 
 export function parseLeadImport(buffer, fileName) {
   if (fileName.toLowerCase().endsWith(".csv")) {

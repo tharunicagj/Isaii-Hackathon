@@ -1,25 +1,25 @@
-import { verifyAccessToken } from "../utils/jwt.js";
-import User from "../models/User.js";
+export const setupSocket = (io) => {
 
-export function setupSocket(io) {
-  io.use(async (socket, next) => {
-    try {
-      const token = socket.handshake.auth?.token;
-      if (!token) return next(new Error("Authentication required"));
-      const payload = verifyAccessToken(token);
-      const user = await User.findById(payload.sub);
-      if (!user || !user.isActive) return next(new Error("User account is unavailable"));
-      socket.data.user = user;
-      next();
-    } catch {
-      next(new Error("Invalid or expired session"));
-    }
-  });
+    io.on("connection", (socket) => {
 
-  io.on("connection", (socket) => {
-    const user = socket.data.user;
-    socket.join(`user:${user._id}`);
-    if (user.branchId) socket.join(`branch:${user.branchId}`);
-    if (user.teamId) socket.join(`team:${user.teamId}`);
-  });
-}
+        console.log("User connected:", socket.id);
+
+        socket.on("join-user", (userId) => {
+            if (typeof userId === "string" && userId.length > 0) {
+                socket.join(`user-${userId}`);
+            }
+        });
+
+        socket.on("join-branch", (branchId) => {
+            if (typeof branchId === "string" && branchId.length > 0) {
+                socket.join(`branch-${branchId}`);
+            }
+        });
+
+        socket.on("disconnect", () => {
+            console.log("User disconnected:", socket.id);
+        });
+
+    });
+
+};
